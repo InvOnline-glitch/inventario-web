@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Inventario Mejorado</title>
+
+<style>
+    body {
+        font-family: Arial;
+        background: #f0f2f5;
+        margin: 0;
+        padding: 20px;
+    }
+    h1 {
+        text-align: center;
+        background: #4a76ff;
+        color: white;
+        padding: 15px;
+        border-radius: 8px;
+    }
+    .card {
+        background: white;
+        padding: 20px;
+        margin: 20px auto;
+        width: 90%;
+        max-width: 900px;
+        border-radius: 10px;
+        box-shadow: 0px 4px 10px #0003;
+    }
+    input, button {
+        padding: 8px;
+        margin: 5px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+    }
+    button {
+        background: #4a76ff;
+        color: white;
+        border: none;
+        cursor: pointer;
+    }
+    button:hover {
+        background: #2c5bff;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+    th {
+        background: #4a76ff;
+        color: white;
+        padding: 8px;
+    }
+    td {
+        border: 1px solid #ccc;
+        padding: 6px;
+        text-align: center;
+    }
+    .titulo-seccion {
+        font-size: 20px;
+        font-weight: bold;
+        margin-bottom: 10px;
+    }
+    .admin-row { display:flex; gap:10px; align-items:center; }
+</style>
+
+</head>
+<body>
+
+<h1>Sistema de Inventario</h1>
+
+<!-- REGISTRO -->
+<div class="card">
+    <div class="titulo-seccion">Registrar Ingreso o Salida</div>
+
+    <input id="producto" placeholder="Nombre del producto">
+    <input id="precio" type="number" placeholder="Precio">
+    <input id="cantidad" type="number" placeholder="Cantidad">
+
+    <button onclick="registrarIngreso()">Registrar Ingreso</button>
+    <button onclick="registrarSalida()">Registrar Salida</button>
+</div>
+
+<!-- INVENTARIO -->
+<div class="card">
+    <div class="titulo-seccion">Inventario Actual</div>
+
+    <button onclick="exportarExcel()">Exportar a Excel</button>
+
+    <table id="tablaInventario">
+        <tr>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Precio</th>
+            <th>Total</th>
+        </tr>
+    </table>
+</div>
+
+<!-- HISTORIAL -->
+<div class="card">
+    <div class="titulo-seccion">Historial de Movimientos</div>
+
+    <button onclick="exportarHistorial()">Exportar Historial a Excel</button>
+
+    <table id="tablaHistorial">
+        <tr>
+            <th>Fecha</th>
+            <th>Tipo</th>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Precio</th>
+            <th>Total</th>
+        </tr>
+    </table>
+</div>
+
+<!-- BORRAR TODO -->
+<div class="card">
+    <div class="titulo-seccion">Administración</div>
+
+    <div class="admin-row">
+      <button style="background:#d93636" onclick="borrarTodo()">BORRAR TODO</button>
+      <small style="color:#666">(borra inventario y historial)</small>
+    </div>
+</div>
+
+<script>
+let inventario = JSON.parse(localStorage.getItem("inventario")) || {};
+let historial = JSON.parse(localStorage.getItem("historial")) || [];
+
+// Guardar en localStorage
+function guardar() {
+    localStorage.setItem("inventario", JSON.stringify(inventario));
+    localStorage.setItem("historial", JSON.stringify(historial));
+}
+
+// ---------------------- TABLAS ------------------------
+function actualizarTabla() {
+    const tabla = document.getElementById("tablaInventario");
+    tabla.innerHTML = `
+        <tr>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Precio</th>
+            <th>Total</th>
+        </tr>
+    `;
+    for (let prod in inventario) {
+        const total = inventario[prod].cantidad * inventario[prod].precio;
+        tabla.innerHTML += `
+            <tr>
+                <td>${prod}</td>
+                <td>${inventario[prod].cantidad}</td>
+                <td>$${parseFloat(inventario[prod].precio).toFixed(2)}</td>
+                <td>$${total.toFixed(2)}</td>
+            </tr>
+        `;
+    }
+}
+
+function actualizarHistorial() {
+    const tabla = document.getElementById("tablaHistorial");
+    tabla.innerHTML = `
+        <tr>
+            <th>Fecha</th>
+            <th>Tipo</th>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Precio</th>
+            <th>Total</th>
+        </tr>
+    `;
+    historial.forEach(h => {
+        const total = h.cantidad * h.precio;
+        tabla.innerHTML += `
+            <tr>
+                <td>${h.fecha}</td>
+                <td>${h.tipo}</td>
+                <td>${h.producto}</td>
+                <td>${h.cantidad}</td>
+                <td>$${parseFloat(h.precio).toFixed(2)}</td>
+                <td>$${total.toFixed(2)}</td>
+            </tr>
+        `;
+    });
+}
+
+// ---------------------- MOVIMIENTOS --------------------
+function registrarMovimiento(tipo, prod, cant, precio) {
+    historial.push({
+        fecha: new Date().toLocaleString(),
+        tipo: tipo,
+        producto: prod,
+        cantidad: cant,
+        precio: precio
+    });
+}
+
+// Registrar ingreso
+function registrarIngreso() {
+    const prod = document.getElementById('producto').value.trim();
+    const cant = Number(document.getElementById('cantidad').value);
+    const precio = Number(document.getElementById('precio').value);
+
+    if (!prod || cant <= 0 || precio <= 0) {
+        alert("Completa todos los datos.");
+        return;
+    }
+
+    if (!inventario[prod]) {
+        inventario[prod] = { cantidad: 0, precio: precio };
+    } else {
+        inventario[prod].precio = precio;
+    }
+
+    inventario[prod].cantidad += cant;
+
+    registrarMovimiento("Ingreso", prod, cant, precio);
+    guardar();
+    actualizarTabla();
+    actualizarHistorial();
+
+    document.getElementById('producto').value = '';
+    document.getElementById('precio').value = '';
+    document.getElementById('cantidad').value = '';
+}
+
+// Registrar salida
+function registrarSalida() {
+    const prod = document.getElementById('producto').value.trim();
+    const cant = Number(document.getElementById('cantidad').value);
+    const precioUnitario = inventario[prod] ? inventario[prod].precio : 0;
+
+    if (!prod || cant <= 0) {
+        alert("Completa todos los datos.");
+        return;
+    }
+
+    if (!inventario[prod] || inventario[prod].cantidad < cant) {
+        alert("Stock insuficiente.");
+        return;
+    }
+
+    inventario[prod].cantidad -= cant;
+
+    registrarMovimiento("Salida", prod, cant, precioUnitario);
+    guardar();
+    actualizarTabla();
+    actualizarHistorial();
+
+    document.getElementById('producto').value = '';
+    document.getElementById('precio').value = '';
+    document.getElementById('cantidad').value = '';
+}
+
+// ---------------------- EXPORTAR INVENTARIO --------------------
+function exportarExcel() {
+    let csvContent = `"Producto";"Cantidad";"Precio";"Total"\n`;
+    for (let prod in inventario) {
+        const total = inventario[prod].cantidad * inventario[prod].precio;
+        csvContent += `"${prod}";${inventario[prod].cantidad};${parseFloat(inventario[prod].precio).toFixed(2)};${total.toFixed(2)}\n`;
+    }
+
+    let blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    let link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Inventario.csv";
+    link.click();
+}
+
+// ---------------------- EXPORTAR HISTORIAL --------------------
+function exportarHistorial() {
+    let csvContent = `"Fecha";"Tipo";"Producto";"Cantidad";"Precio";"Total"\n`;
+    historial.forEach(h => {
+        const total = h.cantidad * h.precio;
+        csvContent += `"${h.fecha}";"${h.tipo}";"${h.producto}";${h.cantidad};${parseFloat(h.precio).toFixed(2)};${total.toFixed(2)}\n`;
+    });
+
+    let blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    let link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Historial.csv";
+    link.click();
+}
+
+// ---------------------- BORRAR TODO --------------------
+function borrarTodo() {
+    if (confirm("¿Seguro que deseas borrar TODO el inventario y el historial?")) {
+        inventario = {};
+        historial = [];
+        guardar();
+        actualizarTabla();
+        actualizarHistorial();
+
+        document.getElementById('producto').value = '';
+        document.getElementById('precio').value = '';
+        document.getElementById('cantidad').value = '';
+    }
+}
+
+actualizarTabla();
+actualizarHistorial();
+</script>
+
+</body>
+</html>
